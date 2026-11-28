@@ -58,7 +58,12 @@ export default function App() {
 
   return (
     <div className="app-shell">
-      <Navbar onMenuClick={() => setSidebarOpen(true)} onHome={() => navigatePage("overview")} />
+      <Navbar
+        onMenuClick={() => setSidebarOpen(true)}
+        onHome={() => navigatePage("overview")}
+        activePage={activePage}
+        onNavigate={navigatePage}
+      />
       <SystemBanner />
       <div className="workspace">
         <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} activePage={activePage} onNavigate={navigatePage} />
@@ -88,7 +93,7 @@ export default function App() {
               <section className="tasks-section">
                 <div className="section-heading">
                   <div><h2>Your tasks <span className="task-count">{tasks.filter((task) => !task.completed).length}</span></h2><p>Stay on top of what matters most.</p></div>
-                  <button className="text-button">View all <ArrowUpRight size={14} /></button>
+                  <button className="text-button" onClick={() => navigatePage("my-tasks")}>View all <ArrowUpRight size={14} /></button>
                 </div>
                 <div className="task-toolbar">
                   <div className="filter-tabs" role="tablist" aria-label="Filter tasks">

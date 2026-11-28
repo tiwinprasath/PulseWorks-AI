@@ -2,9 +2,10 @@ import { useState } from "react";
 import { ArrowLeft, ArrowUpRight, Check, FolderKanban, Plus, Settings2, Sparkles } from "lucide-react";
 import TaskCard from "./TaskCard.jsx";
 import { projects } from "./Sidebar.jsx";
+import ExternalTaskFeed from "./ExternalTaskFeed.jsx";
 
 const pageCopy = {
-  "my-tasks": ["My tasks", "Keep your work organized and moving forward."],
+  "my-tasks": ["Tasks", "Keep your work organized and moving forward."],
   projects: ["Projects", "Browse the projects in your workspace."],
   "ai-workspace": ["AI workspace", "Your place to explore project knowledge with Pulse AI."],
   analytics: ["Analytics", "A live snapshot of task completion in your workspace."],
@@ -45,12 +46,15 @@ export default function ModulePage({ page, tasks, onToggleTask, onCreateTask, on
       </div>
 
       {page === "my-tasks" && (
-        <div className="module-panel">
-          <div className="module-panel-heading"><h2>All tasks</h2><span>{tasks.length}</span></div>
-          {tasks.length ? (
-            <div className="task-list">{tasks.map((task) => <TaskCard task={task} onToggle={onToggleTask} key={task.id} />)}</div>
-          ) : <EmptyState title="No tasks yet" message="Create your first task and it will appear here." />}
-        </div>
+        <>
+          <div className="module-panel">
+            <div className="module-panel-heading"><h2>All tasks</h2><span>{tasks.length}</span></div>
+            {tasks.length ? (
+              <div className="task-list">{tasks.map((task) => <TaskCard task={task} onToggle={onToggleTask} key={task.id} />)}</div>
+            ) : <EmptyState title="No tasks yet" message="Create your first task and it will appear here." />}
+          </div>
+          <ExternalTaskFeed />
+        </>
       )}
 
       {page === "projects" && (

@@ -1,34 +1,64 @@
-import { Bell, ChevronDown, Command, Menu, Search } from "lucide-react";
+import {
+  Archive, BarChart3, Bell, Bot, ChevronDown, Command, LayoutDashboard, ListTodo, Menu, Search, Settings2,
+} from "lucide-react";
 
-export default function Navbar({ onMenuClick, onHome }) {
+const workspaceLinks = [
+  { label: "Overview", icon: LayoutDashboard, id: "overview" },
+  { label: "Tasks", icon: ListTodo, id: "my-tasks" },
+  { label: "Projects", icon: Archive, id: "projects" },
+  { label: "AI workspace", icon: Bot, id: "ai-workspace" },
+  { label: "Analytics", icon: BarChart3, id: "analytics" },
+  { label: "Settings", icon: Settings2, id: "settings" },
+];
+
+export default function Navbar({ onMenuClick, onHome, activePage, onNavigate }) {
   return (
     <header className="navbar">
-      <button className="icon-button mobile-menu" onClick={onMenuClick} aria-label="Open navigation">
-        <Menu size={20} />
-      </button>
-      <a className="brand" href="#overview" onClick={(event) => { event.preventDefault(); onHome(); }} aria-label="PulseWorks AI home">
-        <span className="brand-mark"><span /></span>
-        <span>pulseworks<span className="brand-ai">.ai</span></span>
-      </a>
-      <button className="workspace-switcher">
-        <span className="workspace-avatar">A</span>
-        <span className="workspace-name">Acme Studio</span>
-        <ChevronDown size={15} />
-      </button>
-      <div className="navbar-spacer" />
-      <button className="search-trigger" aria-label="Search">
-        <Search size={16} />
-        <span>Search anything...</span>
-        <kbd><Command size={11} /> K</kbd>
-      </button>
-      <button className="icon-button notification-button" aria-label="Notifications">
-        <Bell size={19} />
-        <span className="notification-dot" />
-      </button>
-      <button className="profile-button">
-        <span className="avatar avatar--profile">JD</span>
-        <ChevronDown size={14} />
-      </button>
+      <div className="navbar-main">
+        <button className="icon-button mobile-menu" onClick={onMenuClick} aria-label="Open workspace sidebar">
+          <Menu size={20} />
+        </button>
+        <a className="brand" href="#overview" onClick={(event) => { event.preventDefault(); onHome(); }} aria-label="PulseWorks AI home">
+          <span className="brand-mark"><span /></span>
+          <span>pulseworks<span className="brand-ai">.ai</span></span>
+        </a>
+        <button className="workspace-switcher">
+          <span className="workspace-avatar">A</span>
+          <span className="workspace-name">Acme Studio</span>
+          <ChevronDown size={15} />
+        </button>
+        <div className="navbar-spacer" />
+        <button className="search-trigger" aria-label="Search">
+          <Search size={16} />
+          <span>Search anything...</span>
+          <kbd><Command size={11} /> K</kbd>
+        </button>
+        <button className="icon-button notification-button" aria-label="Notifications">
+          <Bell size={19} />
+          <span className="notification-dot" />
+        </button>
+        <button className="profile-button">
+          <span className="avatar avatar--profile">JD</span>
+          <ChevronDown size={14} />
+        </button>
+      </div>
+      <nav className="workspace-navigation" aria-label="Workspace navigation">
+        {workspaceLinks.map(({ label, icon: Icon, id }) => {
+          const isActive = activePage === id || (id === "projects" && activePage.startsWith("project:"));
+          return (
+            <button
+              type="button"
+              className={`workspace-nav-link ${isActive ? "workspace-nav-link--active" : ""}`}
+              key={id}
+              onClick={() => onNavigate(id)}
+              aria-current={isActive ? "page" : undefined}
+            >
+              <Icon size={15} strokeWidth={1.8} />
+              <span>{label}</span>
+            </button>
+          );
+        })}
+      </nav>
     </header>
   );
 }

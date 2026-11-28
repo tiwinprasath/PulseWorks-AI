@@ -1,14 +1,6 @@
 import {
-  Archive, BarChart3, Bot, ChevronDown, CircleHelp, FolderKanban, LayoutDashboard,
-  Settings2, Users,
+  ChevronDown, CircleHelp, FolderKanban, Users,
 } from "lucide-react";
-
-const primaryLinks = [
-  { label: "Overview", icon: LayoutDashboard, id: "overview" },
-  { label: "My tasks", icon: FolderKanban, id: "my-tasks" },
-  { label: "Projects", icon: Archive, id: "projects" },
-  { label: "AI workspace", icon: Bot, id: "ai-workspace", badge: "NEW" },
-];
 
 export const projects = [
   { name: "Website redesign", color: "lavender", initials: "WR" },
@@ -22,24 +14,7 @@ export default function Sidebar({ open, onClose, activePage, onNavigate }) {
       {open && <button className="sidebar-backdrop" onClick={onClose} aria-label="Close navigation" />}
       <aside className={`sidebar ${open ? "sidebar--open" : ""}`}>
         <div className="sidebar-scroll">
-          <div className="sidebar-section-label">WORKSPACE</div>
-          <nav className="nav-list" aria-label="Main navigation">
-            {primaryLinks.map(({ label, icon: Icon, id, badge }) => (
-              <button
-                type="button"
-                className={`nav-link nav-button ${activePage === id ? "nav-link--active" : ""}`}
-                key={id}
-                onClick={() => onNavigate(id)}
-                aria-current={activePage === id ? "page" : undefined}
-              >
-                <Icon size={18} strokeWidth={1.8} />
-                <span>{label}</span>
-                {badge && <span className="nav-badge">{badge}</span>}
-              </button>
-            ))}
-          </nav>
-
-          <div className="sidebar-section-heading">
+          <div className="sidebar-section-heading sidebar-project-heading">
             <span className="sidebar-section-label">YOUR PROJECTS</span>
             <button className="icon-button tiny-button" onClick={() => onNavigate("projects")} aria-label="Open projects">+</button>
           </div>
@@ -74,9 +49,7 @@ export default function Sidebar({ open, onClose, activePage, onNavigate }) {
           </button>
         </div>
         <div className="sidebar-footer">
-          <button type="button" className={`nav-link nav-button ${activePage === "analytics" ? "nav-link--active" : ""}`} onClick={() => onNavigate("analytics")}><BarChart3 size={18} /><span>Analytics</span></button>
           <button type="button" className={`nav-link nav-button ${activePage === "invite" ? "nav-link--active" : ""}`} onClick={() => onNavigate("invite")}><Users size={18} /><span>Invite teammates</span></button>
-          <button type="button" className={`nav-link nav-button ${activePage === "settings" ? "nav-link--active" : ""}`} onClick={() => onNavigate("settings")}><Settings2 size={18} /><span>Settings</span></button>
           <button type="button" className="help-card" onClick={() => onNavigate("help")}>
             <span className="help-icon"><CircleHelp size={17} /></span>
             <span><strong>Need a hand?</strong><small>Visit our help center</small></span>
