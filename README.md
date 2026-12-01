@@ -12,12 +12,35 @@ npm run dev
 
 Open the local URL printed by Vite. To create a production build, run `npm run build`.
 
+## Backend API
+
+The Express API uses MongoDB. Configure `MONGO_URI` and `CORS_ORIGINS` in `.env`
+and start a local MongoDB instance, then run:
+
+```sh
+npm run dev:backend
+```
+
+The API listens on port `3000` by default. `CORS_ORIGINS` is a comma-separated
+list of permitted browser origins; requests without an `Origin` header are
+allowed for tools and server-to-server use. The API provides CRUD endpoints at
+`/api/tasks` and `/api/users`, plus `/api/health`.
+
+All create and update bodies are validated against strict schemas: unsupported
+fields are rejected, accepted strings are trimmed, and MongoDB operators cannot
+be supplied as fields. API errors use a consistent JSON response.
+
+Run backend validation tests with `npm run test:backend`.
+
 ## Environment
 
 | Variable | Description |
 | --- | --- |
 | `VITE_APP_NAME` | Workspace application name |
 | `VITE_SYSTEM_BANNER` | Set to `false` to hide the connectivity banner |
+| `PORT` | Backend port (defaults to `3000`) |
+| `MONGO_URI` | MongoDB connection string |
+| `CORS_ORIGINS` | Comma-separated browser origins allowed to call the API |
 
 The Tasks page also reads up to five sample tasks from the public
 [JSONPlaceholder todos API](https://jsonplaceholder.typicode.com/). This is a
