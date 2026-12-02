@@ -1,7 +1,10 @@
 import { useState } from "react";
 import { z } from "zod";
-import { CalendarDays, X } from "lucide-react";
+import { CalendarDays, Paperclip, X } from "lucide-react";
 
+const maxAttachmentSize = 5 * 1024 * 1024;
+const maxAttachments = 5;
+const allowedAttachmentTypes = new Set(["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"]);
 const taskSchema = z.object({
   title: z.string().trim().min(3, "Add at least 3 characters to the title.").max(80, "Keep the title under 80 characters."),
   description: z.string().trim().max(240, "Description must be 240 characters or fewer."),
@@ -29,6 +32,9 @@ export default function TaskForm({ onClose, onCreate }) {
   const [form, setForm] = useState(initialForm);
   const [errors, setErrors] = useState({});
   const [submitError, setSubmitError] = useState("");
+  const [attachments, setAttachments] = useState([]);
+  const [attachmentError, setAttachmentError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const updateField = (event) => {
     const { name, value } = event.target;
@@ -37,7 +43,29 @@ export default function TaskForm({ onClose, onCreate }) {
     setSubmitError("");
   };
 
-  const handleSubmit = (event) => {
+  const updateAttachments = (event) => {
+    const files = Array.from(event.target.files ?? []);
+    setAttachmentError("");
+    if (files.some((file) => !allowedAttachmentTypes.has(file.type))) {
+      setAttachmentError("Choose JPEG, PNG, WebP, GIF, or AVIF images.");
+      event.target.value = "";
+      return;
+    }
+    if (files.some((file) => file.size > maxAttachmentSize)) {
+      setAttachmentError("Each image must be 5 MB or smaller.");
+      event.target.value = "";
+      return;
+    }
+    if (files.length + attachments.length > maxAttachments) {
+      setAttachmentError(`You can attach up to ${maxAttachments} images.`);
+      event.target.value = "";
+      return;
+    }
+    setAttachments((current) => [...current, ...files]);
+    event.target.value = "";
+  };
+
+  const handleSubmit = async (event) => {
     event.preventDefault();
     const result = taskSchema.safeParse(form);
     if (!result.success) {
@@ -50,21 +78,28 @@ export default function TaskForm({ onClose, onCreate }) {
     }
 
     try {
-      onCreate(result.data);
+      setIsSubmitting(true);
+      await onCreate({ ...result.data, attachmentFiles: attachments });
       setForm(initialForm);
+      setAttachments([]);
       setErrors({});
       onClose();
     } catch (error) {
       setSubmitError(error instanceof Error ? error.message : "The task couldn't be created.");
+    } finally {
+      setIsSubmitting(false);
     }
+  };
+  const closeForm = () => {
+    if (!isSubmitting) onClose();
   };
 
   return (
-    <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+    <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && closeForm()}>
       <section className="task-modal" role="dialog" aria-modal="true" aria-labelledby="task-modal-title">
         <div className="modal-heading">
           <div><span className="eyebrow">YOUR WORKSPACE</span><h2 id="task-modal-title">Create a task</h2></div>
-          <button className="icon-button modal-close" onClick={onClose} aria-label="Close form"><X size={19} /></button>
+          <button className="icon-button modal-close" onClick={closeForm} disabled={isSubmitting} aria-label="Close form"><X size={19} /></button>
         </div>
         <p className="modal-intro">Capture the next thing your team needs to get done.</p>
         <form onSubmit={handleSubmit} noValidate>
@@ -107,10 +142,29 @@ export default function TaskForm({ onClose, onCreate }) {
               {errors.assignee && <small className="field-error">{errors.assignee}</small>}
             </label>
           </div>
+          <label className="form-field">
+            <span>Image attachments <em>Up to 5 images, 5 MB each</em></span>
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+              multiple
+              onChange={updateAttachments}
+              disabled={isSubmitting || attachments.length >= maxAttachments}
+              aria-invalid={Boolean(attachmentError)}
+            />
+            {attachments.length > 0 && (
+              <small className="attachment-file-list">
+                <Paperclip size={12} /> {attachments.map((file) => file.name).join(", ")}
+              </small>
+            )}
+            {attachmentError && <small className="field-error" role="alert">{attachmentError}</small>}
+          </label>
           {submitError && <p className="submit-error" role="alert">{submitError}</p>}
           <div className="form-actions">
-            <button type="button" className="button button--secondary" onClick={onClose}>Cancel</button>
-            <button type="submit" className="button button--primary">Create task <span>↗</span></button>
+            <button type="button" className="button button--secondary" onClick={closeForm} disabled={isSubmitting}>Cancel</button>
+            <button type="submit" className="button button--primary" disabled={isSubmitting}>
+              {isSubmitting ? "Saving..." : <>Create task <span>↗</span></>}
+            </button>
           </div>
         </form>
       </section>

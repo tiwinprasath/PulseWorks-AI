@@ -7,10 +7,16 @@ const dateOnly = z.string()
     return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
   }, "Due date must be a valid calendar date.");
 
+const cloudinaryImageUrl = z.string().url().refine((value) => {
+  const url = new URL(value);
+  return url.protocol === "https:" && url.hostname === "res.cloudinary.com";
+}, "Attachments must be HTTPS Cloudinary image URLs.");
+
 const taskFields = {
   title: z.string().trim().min(3).max(80),
   description: z.string().trim().max(240),
   priority: z.enum(["low", "medium", "high"]),
+  attachments: z.array(cloudinaryImageUrl).max(5),
   project: z.string().trim().min(1).max(80),
   assignee: z.string().trim().min(1).max(80),
   dueDate: dateOnly,
@@ -27,6 +33,7 @@ export const createTaskSchema = z.object({
   ...taskFields,
   description: taskFields.description.default(""),
   priority: taskFields.priority.default("medium"),
+  attachments: taskFields.attachments.default([]),
   completed: taskFields.completed.default(false),
 }).strict();
 

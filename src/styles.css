@@ -279,6 +279,9 @@ h1 { margin-bottom: 5px; font: 700 24px Manrope, sans-serif; letter-spacing: -.8
 .form-field input, .form-field select { height: 35px; }
 .form-field textarea { resize: vertical; min-height: 65px; line-height: 1.5; }
 .form-field input::placeholder, .form-field textarea::placeholder { color: #b0b0bd; }
+.form-field input[type="file"] { height: auto; padding: 7px; }
+.attachment-file-list { display: flex; align-items: center; gap: 5px; overflow-wrap: anywhere; color: #77778b; font-size: 9px; }
+.form-actions button:disabled { cursor: wait; opacity: .7; }
 .form-field input:focus, .form-field textarea:focus, .form-field select:focus { border-color: #9a8be6; box-shadow: 0 0 0 3px #7863df16; }
 .form-field [aria-invalid="true"] { border-color: #df837e; }
 .field-error { color: #c45c58; font-size: 9px; font-weight: 400; }

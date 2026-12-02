@@ -36,3 +36,40 @@ test("API applies security headers, serves health, and enforces CORS", async (co
   assert.equal(invalidBodyResponse.status, 400);
   assert.equal((await invalidBodyResponse.json()).error.code, "VALIDATION_ERROR");
 });
+
+test("task image uploads enforce file type and the 5 MB limit", async (context) => {
+  const cloudinaryKeys = ["CLOUDINARY_CLOUD_NAME", "CLOUDINARY_API_KEY", "CLOUDINARY_API_SECRET"];
+  const previousValues = cloudinaryKeys.map((key) => process.env[key]);
+  cloudinaryKeys.forEach((key) => { delete process.env[key]; });
+
+  const server = app.listen(0);
+  context.after(() => {
+    cloudinaryKeys.forEach((key, index) => {
+      if (previousValues[index] === undefined) delete process.env[key];
+      else process.env[key] = previousValues[index];
+    });
+    return new Promise((resolve, reject) => {
+      server.close((error) => error ? reject(error) : resolve());
+    });
+  });
+  await new Promise((resolve) => server.once("listening", resolve));
+  const baseUrl = `http://127.0.0.1:${server.address().port}/api/tasks/attachments`;
+
+  const invalidType = new FormData();
+  invalidType.append("attachments", new Blob(["not an image"], { type: "text/plain" }), "notes.txt");
+  const invalidTypeResponse = await fetch(baseUrl, { method: "POST", body: invalidType });
+  assert.equal(invalidTypeResponse.status, 400);
+  assert.equal((await invalidTypeResponse.json()).error.code, "INVALID_FILE_TYPE");
+
+  const oversized = new FormData();
+  oversized.append("attachments", new Blob([new Uint8Array(5 * 1024 * 1024 + 1)], { type: "image/png" }), "large.png");
+  const oversizedResponse = await fetch(baseUrl, { method: "POST", body: oversized });
+  assert.equal(oversizedResponse.status, 413);
+  assert.equal((await oversizedResponse.json()).error.code, "FILE_TOO_LARGE");
+
+  const unconfiguredUpload = new FormData();
+  unconfiguredUpload.append("attachments", new Blob(["image"], { type: "image/png" }), "image.png");
+  const unconfiguredResponse = await fetch(baseUrl, { method: "POST", body: unconfiguredUpload });
+  assert.equal(unconfiguredResponse.status, 503);
+  assert.equal((await unconfiguredResponse.json()).error.code, "UPLOAD_NOT_CONFIGURED");
+});

@@ -24,7 +24,11 @@ export default function TaskCard({ task, onToggle }) {
           <span className="task-project"><span className="task-project-dot" />{task.project}</span>
           <span className="task-date"><CalendarDays size={13} />{task.dueDate}</span>
           {task.comments > 0 && <span className="task-attachment"><MessageCircle size={13} />{task.comments}</span>}
-          {task.attachments > 0 && <span className="task-attachment"><Paperclip size={13} />{task.attachments}</span>}
+          {task.attachments?.map((url, index) => (
+            <a className="task-attachment" href={url} target="_blank" rel="noreferrer" key={url}>
+              <Paperclip size={13} />Image {index + 1}
+            </a>
+          ))}
           <span className="task-assignee" title={task.assignee.name}>
             <span className={`avatar avatar--${task.assignee.color}`}>{task.assignee.initials}</span>
           </span>

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ArrowDown, ArrowUpRight, Check, ChevronDown, CircleHelp, Plus, Sparkles, Target,
 } from "lucide-react";
@@ -10,6 +10,26 @@ import TaskCard from "./components/TaskCard.jsx";
 import TaskForm from "./components/TaskForm.jsx";
 
 const todayLabel = new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric" }).format(new Date());
+const apiUrl = import.meta.env.VITE_API_URL ?? "http://localhost:3000";
+const assigneeColors = { "Jordan Davis": ["JD", "profile"], "Sam Rivera": ["SR", "sam"], "Morgan Lee": ["ML", "morgan"], "Alex Chen": ["AC", "alex"] };
+
+function normalizeTask(task) {
+  const [initials, color] = assigneeColors[task.assignee] ?? ["JD", "profile"];
+  const date = task.dueDate?.slice(0, 10);
+  return {
+    id: task._id,
+    ...task,
+    dueDate: date ? new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" }).format(new Date(`${date}T00:00:00`)) : "",
+    assignee: { name: task.assignee, initials, color },
+    attachments: task.attachments ?? [],
+  };
+}
+
+async function readApiResponse(response) {
+  const body = await response.json();
+  if (!response.ok) throw new Error(body.error?.message ?? "The request couldn't be completed.");
+  return body.data;
+}
 
 function StatCard({ icon: Icon, label, value, note, tone }) {
   return (
@@ -26,6 +46,20 @@ export default function App() {
   const [activeFilter, setActiveFilter] = useState("All tasks");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [activePage, setActivePage] = useState("overview");
+  const [taskLoadError, setTaskLoadError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    fetch(`${apiUrl}/api/tasks`)
+      .then(readApiResponse)
+      .then((data) => {
+        if (active) setTasks(data.map(normalizeTask));
+      })
+      .catch((error) => {
+        if (active) setTaskLoadError(error instanceof Error ? error.message : "Tasks couldn't be loaded.");
+      });
+    return () => { active = false; };
+  }, []);
 
   const filteredTasks = useMemo(() => {
     if (activeFilter === "In progress") return tasks.filter((task) => !task.completed);
@@ -35,25 +69,43 @@ export default function App() {
 
   const completedCount = tasks.filter((task) => task.completed).length;
   const completionRate = tasks.length ? Math.round((completedCount / tasks.length) * 100) : 0;
-  const toggleTask = (id) => setTasks((current) => current.map((task) => task.id === id ? { ...task, completed: !task.completed } : task));
+  const toggleTask = async (id) => {
+    const task = tasks.find((item) => item.id === id);
+    if (!task) return;
+    try {
+      const updated = await fetch(`${apiUrl}/api/tasks/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ completed: !task.completed }),
+      }).then(readApiResponse);
+      setTasks((current) => current.map((item) => item.id === id ? normalizeTask(updated) : item));
+    } catch (error) {
+      setTaskLoadError(error instanceof Error ? error.message : "The task couldn't be updated.");
+    }
+  };
   const navigatePage = (page) => {
     setActivePage(page);
     setSidebarOpen(false);
   };
 
-  const createTask = (values) => {
-    const assigneeColors = { "Jordan Davis": ["JD", "profile"], "Sam Rivera": ["SR", "sam"], "Morgan Lee": ["ML", "morgan"], "Alex Chen": ["AC", "alex"] };
-    const [initials, color] = assigneeColors[values.assignee] ?? ["JD", "profile"];
-    const dueDate = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" }).format(new Date(`${values.dueDate}T00:00:00`));
-    setTasks((current) => [{
-      id: Date.now(),
-      ...values,
-      dueDate,
-      assignee: { name: values.assignee, initials, color },
-      comments: 0,
-      attachments: 0,
-      completed: false,
-    }, ...current]);
+  const createTask = async ({ attachmentFiles, ...values }) => {
+    let attachments = [];
+    if (attachmentFiles.length) {
+      const uploadForm = new FormData();
+      attachmentFiles.forEach((file) => uploadForm.append("attachments", file));
+      attachments = await fetch(`${apiUrl}/api/tasks/attachments`, {
+        method: "POST",
+        body: uploadForm,
+      }).then(readApiResponse);
+    }
+
+    const task = await fetch(`${apiUrl}/api/tasks`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...values, attachments }),
+    }).then(readApiResponse);
+    setTasks((current) => [normalizeTask(task), ...current]);
+    setTaskLoadError("");
   };
 
   return (
@@ -104,6 +156,7 @@ export default function App() {
                   <button className="sort-button"><ArrowDown size={14} /> Due date <ChevronDown size={13} /></button>
                 </div>
                 <div className="task-list">
+                  {taskLoadError && <p className="submit-error" role="alert">{taskLoadError}</p>}
                   {filteredTasks.length ? filteredTasks.map((task) => <TaskCard task={task} onToggle={toggleTask} key={task.id} />) : (
                     <div className="empty-tasks"><span className="empty-check"><Check size={18} /></span><strong>Nothing here just yet</strong><span>{activeFilter === "Completed" ? "Complete a task and it will show up here." : "Create a task to get your team moving."}</span></div>
                   )}
