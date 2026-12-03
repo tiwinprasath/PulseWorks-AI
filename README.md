@@ -14,8 +14,9 @@ Open the local URL printed by Vite. To create a production build, run `npm run b
 
 ## Backend API
 
-The Express API uses MongoDB. Configure `MONGO_URI` and `CORS_ORIGINS` in `.env`
-and start a local MongoDB instance, then run:
+The Express API uses MongoDB. Configure `MONGO_URI`, `JWT_SECRET` (at least 32
+characters), and `CORS_ORIGINS` in `.env` and start a local MongoDB instance,
+then run:
 
 ```sh
 npm run dev:backend
@@ -23,8 +24,23 @@ npm run dev:backend
 
 The API listens on port `3000` by default. `CORS_ORIGINS` is a comma-separated
 list of permitted browser origins; requests without an `Origin` header are
-allowed for tools and server-to-server use. The API provides CRUD endpoints at
-`/api/tasks` and `/api/users`, plus `/api/health`.
+allowed for tools and server-to-server use. Accounts are created at
+`POST /api/users/register` and authenticated at `POST /api/users/login`.
+Both return a seven-day JWT in an HttpOnly, SameSite=Lax cookie. Use
+`POST /api/users/logout` to clear it and `GET /api/users/me` to retrieve the
+current account. Task endpoints require a signed-in user. User listing,
+reading, editing (including role changes), and deletion require an admin;
+registration always assigns the `member` role.
+
+To bootstrap the first admin, register that account normally and promote it
+directly in MongoDB (repeat with an existing admin thereafter):
+
+```sh
+mongosh "$MONGO_URI" --eval 'db.users.updateOne({email:"admin@example.com"}, {$set:{role:"admin"}})'
+```
+
+Admins cannot demote or delete the last remaining admin. In production, serve
+the app and API over HTTPS so the session cookie is Secure.
 Task images are uploaded to Cloudinary with `POST /api/tasks/attachments` and
 stored as secure Cloudinary URLs on the task document. Configure
 `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` in
@@ -45,6 +61,7 @@ Run backend validation tests with `npm run test:backend`.
 | `VITE_SYSTEM_BANNER` | Set to `false` to hide the connectivity banner |
 | `PORT` | Backend port (defaults to `3000`) |
 | `MONGO_URI` | MongoDB connection string |
+| `JWT_SECRET` | Secret used to sign JWTs (minimum 32 characters) |
 | `CORS_ORIGINS` | Comma-separated browser origins allowed to call the API |
 | `CLOUDINARY_CLOUD_NAME` | Cloudinary cloud name used for task image uploads |
 | `CLOUDINARY_API_KEY` | Cloudinary API key (server-side only) |

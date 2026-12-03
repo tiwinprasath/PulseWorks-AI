@@ -11,7 +11,8 @@ const workspaceLinks = [
   { label: "Settings", icon: Settings2, id: "settings" },
 ];
 
-export default function Navbar({ onMenuClick, onHome, activePage, onNavigate }) {
+export default function Navbar({ onMenuClick, onHome, activePage, onNavigate, user, onLogout }) {
+  const initials = user.name.split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase();
   return (
     <header className="navbar">
       <div className="navbar-main">
@@ -37,8 +38,9 @@ export default function Navbar({ onMenuClick, onHome, activePage, onNavigate }) 
           <Bell size={19} />
           <span className="notification-dot" />
         </button>
-        <button className="profile-button">
-          <span className="avatar avatar--profile">JD</span>
+        <button className="profile-button" onClick={onLogout} aria-label={`Sign out ${user.name}`} title={`${user.name} (${user.role}) - sign out`}>
+          <span className="avatar avatar--profile">{initials}</span>
+          <span className="profile-name">{user.name} · {user.role}</span>
           <ChevronDown size={14} />
         </button>
       </div>

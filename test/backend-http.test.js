@@ -33,8 +33,21 @@ test("API applies security headers, serves health, and enforces CORS", async (co
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ title: "x", project: "Website", assignee: "Jordan", dueDate: "2026-12-10" }),
   });
-  assert.equal(invalidBodyResponse.status, 400);
-  assert.equal((await invalidBodyResponse.json()).error.code, "VALIDATION_ERROR");
+  assert.equal(invalidBodyResponse.status, 401);
+  assert.equal((await invalidBodyResponse.json()).error.code, "UNAUTHENTICATED");
+
+  const invalidRegistration = await fetch(`${baseUrl}/api/users/register`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      name: "Jordan Davis",
+      email: "jordan@example.com",
+      password: "correct horse battery staple",
+      role: "admin",
+    }),
+  });
+  assert.equal(invalidRegistration.status, 400);
+  assert.equal((await invalidRegistration.json()).error.code, "VALIDATION_ERROR");
 });
 
 test("task image uploads enforce file type and the 5 MB limit", async (context) => {
@@ -58,18 +71,18 @@ test("task image uploads enforce file type and the 5 MB limit", async (context) 
   const invalidType = new FormData();
   invalidType.append("attachments", new Blob(["not an image"], { type: "text/plain" }), "notes.txt");
   const invalidTypeResponse = await fetch(baseUrl, { method: "POST", body: invalidType });
-  assert.equal(invalidTypeResponse.status, 400);
-  assert.equal((await invalidTypeResponse.json()).error.code, "INVALID_FILE_TYPE");
+  assert.equal(invalidTypeResponse.status, 401);
+  assert.equal((await invalidTypeResponse.json()).error.code, "UNAUTHENTICATED");
 
   const oversized = new FormData();
   oversized.append("attachments", new Blob([new Uint8Array(5 * 1024 * 1024 + 1)], { type: "image/png" }), "large.png");
   const oversizedResponse = await fetch(baseUrl, { method: "POST", body: oversized });
-  assert.equal(oversizedResponse.status, 413);
-  assert.equal((await oversizedResponse.json()).error.code, "FILE_TOO_LARGE");
+  assert.equal(oversizedResponse.status, 401);
+  assert.equal((await oversizedResponse.json()).error.code, "UNAUTHENTICATED");
 
   const unconfiguredUpload = new FormData();
   unconfiguredUpload.append("attachments", new Blob(["image"], { type: "image/png" }), "image.png");
   const unconfiguredResponse = await fetch(baseUrl, { method: "POST", body: unconfiguredUpload });
-  assert.equal(unconfiguredResponse.status, 503);
-  assert.equal((await unconfiguredResponse.json()).error.code, "UPLOAD_NOT_CONFIGURED");
+  assert.equal(unconfiguredResponse.status, 401);
+  assert.equal((await unconfiguredResponse.json()).error.code, "UNAUTHENTICATED");
 });

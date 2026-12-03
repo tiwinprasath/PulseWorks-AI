@@ -22,7 +22,7 @@ app.use(cors({
     return callback(new ApiError(403, "ORIGIN_NOT_ALLOWED", "This origin is not allowed."));
   },
   methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
-  allowedHeaders: ["Content-Type", "Authorization"],
+  allowedHeaders: ["Content-Type"],
   credentials: true,
 }));
 app.use(express.json({ limit: "10kb" }));

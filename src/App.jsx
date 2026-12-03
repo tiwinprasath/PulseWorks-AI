@@ -8,6 +8,7 @@ import ModulePage from "./components/ModulePage.jsx";
 import SystemBanner from "./components/SystemBanner.jsx";
 import TaskCard from "./components/TaskCard.jsx";
 import TaskForm from "./components/TaskForm.jsx";
+import AuthPage from "./components/AuthPage.jsx";
 
 const todayLabel = new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric" }).format(new Date());
 const apiUrl = import.meta.env.VITE_API_URL ?? "http://localhost:3000";
@@ -42,6 +43,8 @@ function StatCard({ icon: Icon, label, value, note, tone }) {
 
 export default function App() {
   const [tasks, setTasks] = useState([]);
+  const [user, setUser] = useState(null);
+  const [authChecking, setAuthChecking] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [activeFilter, setActiveFilter] = useState("All tasks");
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -50,13 +53,22 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
-    fetch(`${apiUrl}/api/tasks`)
+    fetch(`${apiUrl}/api/users/me`, { credentials: "include" })
       .then(readApiResponse)
       .then((data) => {
-        if (active) setTasks(data.map(normalizeTask));
+        if (!active) return;
+        setUser(data);
+        return fetch(`${apiUrl}/api/tasks`, { credentials: "include" })
+          .then(readApiResponse)
+          .then((taskData) => {
+            if (active) setTasks(taskData.map(normalizeTask));
+          });
       })
       .catch((error) => {
         if (active) setTaskLoadError(error instanceof Error ? error.message : "Tasks couldn't be loaded.");
+      })
+      .finally(() => {
+        if (active) setAuthChecking(false);
       });
     return () => { active = false; };
   }, []);
@@ -75,6 +87,7 @@ export default function App() {
     try {
       const updated = await fetch(`${apiUrl}/api/tasks/${id}`, {
         method: "PATCH",
+        credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ completed: !task.completed }),
       }).then(readApiResponse);
@@ -95,18 +108,44 @@ export default function App() {
       attachmentFiles.forEach((file) => uploadForm.append("attachments", file));
       attachments = await fetch(`${apiUrl}/api/tasks/attachments`, {
         method: "POST",
+        credentials: "include",
         body: uploadForm,
       }).then(readApiResponse);
     }
 
     const task = await fetch(`${apiUrl}/api/tasks`, {
       method: "POST",
+      credentials: "include",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ...values, attachments }),
     }).then(readApiResponse);
     setTasks((current) => [normalizeTask(task), ...current]);
     setTaskLoadError("");
   };
+
+  const logout = async () => {
+    try {
+      const response = await fetch(`${apiUrl}/api/users/logout`, {
+        method: "POST",
+        credentials: "include",
+      });
+      if (!response.ok) throw new Error("You couldn't be signed out. Please try again.");
+      setUser(null);
+      setTasks([]);
+    } catch (error) {
+      setTaskLoadError(error instanceof Error ? error.message : "You couldn't be signed out.");
+    }
+  };
+
+  if (authChecking) return <main className="auth-loading" aria-live="polite">Loading your workspace...</main>;
+  if (!user) return <AuthPage onAuthenticated={(authenticatedUser) => {
+    setUser(authenticatedUser);
+    setTaskLoadError("");
+    fetch(`${apiUrl}/api/tasks`, { credentials: "include" })
+      .then(readApiResponse)
+      .then((data) => setTasks(data.map(normalizeTask)))
+      .catch((error) => setTaskLoadError(error instanceof Error ? error.message : "Tasks couldn't be loaded."));
+  }} />;
 
   return (
     <div className="app-shell">
@@ -115,6 +154,8 @@ export default function App() {
         onHome={() => navigatePage("overview")}
         activePage={activePage}
         onNavigate={navigatePage}
+        user={user}
+        onLogout={logout}
       />
       <SystemBanner />
       <div className="workspace">
@@ -126,7 +167,7 @@ export default function App() {
               <div className="welcome-row">
                 <div>
                   <div className="eyebrow date-eyebrow">{todayLabel}</div>
-                  <h1>Good morning, Jordan <span className="wave">✦</span></h1>
+                  <h1>Good morning, {user.name.split(/\s+/)[0]} <span className="wave">✦</span></h1>
                   <p className="welcome-subtitle">Here’s what’s happening with your team today.</p>
                 </div>
                 <button className="button button--primary create-button" onClick={() => setShowForm(true)}><Plus size={17} /> New task</button>

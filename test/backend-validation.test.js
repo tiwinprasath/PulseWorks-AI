@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   createTaskSchema,
-  createUserSchema,
+  registerSchema,
   updateTaskSchema,
   updateUserSchema,
 } from "../server/validation.js";
@@ -59,9 +59,25 @@ test("task schemas reject operator keys, unknown fields, and invalid dates", () 
   assert.equal(updateTaskSchema.safeParse({}).success, false);
 });
 
-test("user schemas normalize email and reject unsupported properties", () => {
-  const result = createUserSchema.parse({ name: "Jordan Davis", email: "  JORDAN@example.com " });
+test("registration normalizes email, applies safe defaults, and cannot choose a role", () => {
+  const result = registerSchema.parse({
+    name: "Jordan Davis",
+    email: "  JORDAN@example.com ",
+    password: "correct horse battery staple",
+  });
   assert.equal(result.email, "jordan@example.com");
   assert.equal(result.avatarColor, "profile");
+  assert.equal(registerSchema.safeParse({
+    name: "Jordan Davis",
+    email: "jordan@example.com",
+    password: "correct horse battery staple",
+    role: "admin",
+  }).success, false);
+  assert.equal(registerSchema.safeParse({
+    name: "Jordan Davis",
+    email: "jordan@example.com",
+    password: "short",
+  }).success, false);
   assert.equal(updateUserSchema.safeParse({ isAdmin: true }).success, false);
+  assert.equal(updateUserSchema.safeParse({ role: "admin" }).success, true);
 });

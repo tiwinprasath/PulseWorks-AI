@@ -3,9 +3,11 @@ import multer from "multer";
 import { v2 as cloudinary } from "cloudinary";
 import Task from "../models/Task.js";
 import { ApiError } from "../errors.js";
+import { requireAuth } from "../auth.js";
 import { createTaskSchema, objectIdSchema, updateTaskSchema, validateBody } from "../validation.js";
 
 const router = Router();
+router.use(requireAuth);
 const maxAttachmentSize = 5 * 1024 * 1024;
 const allowedImageTypes = new Set(["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"]);
 const attachmentUpload = multer({

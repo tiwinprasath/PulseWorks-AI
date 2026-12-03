@@ -29,6 +29,13 @@ const userFields = {
   avatarColor: z.enum(["profile", "sam", "morgan", "alex"]),
 };
 
+const password = z.string().min(8).max(128);
+const registrationFields = {
+  name: userFields.name,
+  email: userFields.email,
+  password,
+};
+
 export const createTaskSchema = z.object({
   ...taskFields,
   description: taskFields.description.default(""),
@@ -40,12 +47,17 @@ export const createTaskSchema = z.object({
 export const updateTaskSchema = z.object(taskFields).partial().strict()
   .refine((value) => Object.keys(value).length > 0, "At least one task field is required.");
 
-export const createUserSchema = z.object({
-  ...userFields,
+export const registerSchema = z.object({
+  ...registrationFields,
   avatarColor: userFields.avatarColor.default("profile"),
 }).strict();
 
-export const updateUserSchema = z.object(userFields).partial().strict()
+export const loginSchema = z.object({
+  email: userFields.email,
+  password,
+}).strict();
+
+export const updateUserSchema = z.object({ ...userFields, role: z.enum(["admin", "member"]) }).partial().strict()
   .refine((value) => Object.keys(value).length > 0, "At least one user field is required.");
 
 export const objectIdSchema = z.string().regex(/^[a-f\d]{24}$/i, "Invalid resource ID.");
