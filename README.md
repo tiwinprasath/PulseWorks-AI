@@ -46,6 +46,11 @@ stored as secure Cloudinary URLs on the task document. Configure
 `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` in
 `.env` to enable uploads. Only JPEG, PNG, WebP, GIF, and AVIF images up to 5 MB
 each are accepted (up to five images per task).
+The task form can summarize a task title and description through the
+authenticated `POST /api/ai/summarize` proxy. Configure `OPENAI_API_KEY` on the
+backend (and optionally `OPENAI_MODEL`) to enable it. The endpoint accepts at
+most 10 requests per signed-in user every 15 minutes; the provider key is never
+sent to the browser.
 
 All create and update bodies are validated against strict schemas: unsupported
 fields are rejected, accepted strings are trimmed, and MongoDB operators cannot

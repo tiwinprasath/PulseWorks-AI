@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { z } from "zod";
-import { CalendarDays, Paperclip, X } from "lucide-react";
+import { CalendarDays, Paperclip, Sparkles, X } from "lucide-react";
 
 const maxAttachmentSize = 5 * 1024 * 1024;
 const maxAttachments = 5;
 const allowedAttachmentTypes = new Set(["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"]);
+const apiUrl = import.meta.env.VITE_API_URL ?? "http://localhost:3000";
 const taskSchema = z.object({
   title: z.string().trim().min(3, "Add at least 3 characters to the title.").max(80, "Keep the title under 80 characters."),
   description: z.string().trim().max(240, "Description must be 240 characters or fewer."),
@@ -35,12 +36,36 @@ export default function TaskForm({ onClose, onCreate }) {
   const [attachments, setAttachments] = useState([]);
   const [attachmentError, setAttachmentError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isSummarizing, setIsSummarizing] = useState(false);
+  const [summaryError, setSummaryError] = useState("");
 
   const updateField = (event) => {
     const { name, value } = event.target;
     setForm((current) => ({ ...current, [name]: value }));
     setErrors((current) => ({ ...current, [name]: undefined }));
     setSubmitError("");
+    setSummaryError("");
+  };
+
+  const summarizeTask = async () => {
+    try {
+      setIsSummarizing(true);
+      setSummaryError("");
+      const response = await fetch(`${apiUrl}/api/ai/summarize`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: form.title, description: form.description }),
+      });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error?.message ?? "The task couldn't be summarized.");
+      if (typeof body.data?.summary !== "string") throw new Error("The AI summary service returned an invalid response.");
+      setForm((current) => ({ ...current, description: body.data.summary }));
+    } catch (error) {
+      setSummaryError(error instanceof Error ? error.message : "The task couldn't be summarized.");
+    } finally {
+      setIsSummarizing(false);
+    }
   };
 
   const updateAttachments = (event) => {
@@ -67,6 +92,7 @@ export default function TaskForm({ onClose, onCreate }) {
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+    if (isSubmitting || isSummarizing) return;
     const result = taskSchema.safeParse(form);
     if (!result.success) {
       const nextErrors = {};
@@ -91,7 +117,7 @@ export default function TaskForm({ onClose, onCreate }) {
     }
   };
   const closeForm = () => {
-    if (!isSubmitting) onClose();
+    if (!isSubmitting && !isSummarizing) onClose();
   };
 
   return (
@@ -99,20 +125,30 @@ export default function TaskForm({ onClose, onCreate }) {
       <section className="task-modal" role="dialog" aria-modal="true" aria-labelledby="task-modal-title">
         <div className="modal-heading">
           <div><span className="eyebrow">YOUR WORKSPACE</span><h2 id="task-modal-title">Create a task</h2></div>
-          <button className="icon-button modal-close" onClick={closeForm} disabled={isSubmitting} aria-label="Close form"><X size={19} /></button>
+          <button className="icon-button modal-close" onClick={closeForm} disabled={isSubmitting || isSummarizing} aria-label="Close form"><X size={19} /></button>
         </div>
         <p className="modal-intro">Capture the next thing your team needs to get done.</p>
         <form onSubmit={handleSubmit} noValidate>
           <label className="form-field">
             <span>Task name <b>*</b></span>
-            <input name="title" value={form.title} onChange={updateField} placeholder="e.g. Review homepage wireframes" maxLength={80} autoFocus aria-invalid={Boolean(errors.title)} />
+            <input name="title" value={form.title} onChange={updateField} placeholder="e.g. Review homepage wireframes" maxLength={80} autoFocus disabled={isSummarizing} aria-invalid={Boolean(errors.title)} />
             {errors.title && <small className="field-error">{errors.title}</small>}
           </label>
-          <label className="form-field">
-            <span>Description <em>Optional</em></span>
-            <textarea name="description" value={form.description} onChange={updateField} placeholder="Add a little more context..." rows="3" maxLength={240} aria-invalid={Boolean(errors.description)} />
-            <div className="field-foot"><small>{errors.description && <span className="field-error">{errors.description}</span>}</small><small>{form.description.length}/240</small></div>
-          </label>
+          <div className="form-field">
+            <div className="form-field-heading">
+              <label className="form-field-label" htmlFor="task-description">Description <em>Optional</em></label>
+              <button
+                type="button"
+                className="summary-button"
+                onClick={summarizeTask}
+                disabled={isSubmitting || isSummarizing || (!form.title.trim() && !form.description.trim())}
+              >
+                <Sparkles size={12} /> {isSummarizing ? "Summarizing..." : "Summarize with AI"}
+              </button>
+            </div>
+            <textarea id="task-description" name="description" value={form.description} onChange={updateField} placeholder="Add a little more context..." rows="3" maxLength={240} disabled={isSummarizing} aria-invalid={Boolean(errors.description)} />
+            <div className="field-foot"><small>{errors.description && <span className="field-error">{errors.description}</span>}{summaryError && <span className="field-error" role="alert">{summaryError}</span>}</small><small>{form.description.length}/240</small></div>
+          </div>
           <div className="form-row">
             <label className="form-field">
               <span>Priority <b>*</b></span>
@@ -149,7 +185,7 @@ export default function TaskForm({ onClose, onCreate }) {
               accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
               multiple
               onChange={updateAttachments}
-              disabled={isSubmitting || attachments.length >= maxAttachments}
+              disabled={isSubmitting || isSummarizing || attachments.length >= maxAttachments}
               aria-invalid={Boolean(attachmentError)}
             />
             {attachments.length > 0 && (
@@ -161,8 +197,8 @@ export default function TaskForm({ onClose, onCreate }) {
           </label>
           {submitError && <p className="submit-error" role="alert">{submitError}</p>}
           <div className="form-actions">
-            <button type="button" className="button button--secondary" onClick={closeForm} disabled={isSubmitting}>Cancel</button>
-            <button type="submit" className="button button--primary" disabled={isSubmitting}>
+            <button type="button" className="button button--secondary" onClick={closeForm} disabled={isSubmitting || isSummarizing}>Cancel</button>
+            <button type="submit" className="button button--primary" disabled={isSubmitting || isSummarizing}>
               {isSubmitting ? "Saving..." : <>Create task <span>↗</span></>}
             </button>
           </div>

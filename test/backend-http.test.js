@@ -19,6 +19,14 @@ test("API applies security headers, serves health, and enforces CORS", async (co
   assert.equal(healthResponse.headers.get("access-control-allow-origin"), "http://localhost:5173");
   assert.deepEqual(await healthResponse.json(), { status: "ok" });
 
+  const unauthenticatedSummary = await fetch(`${baseUrl}/api/ai/summarize`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ title: "Summarize this task" }),
+  });
+  assert.equal(unauthenticatedSummary.status, 401);
+  assert.equal((await unauthenticatedSummary.json()).error.code, "UNAUTHENTICATED");
+
   const deniedResponse = await fetch(`${baseUrl}/api/health`, {
     headers: { Origin: "https://not-allowed.example" },
   });

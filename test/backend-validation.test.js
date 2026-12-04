@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   createTaskSchema,
   registerSchema,
+  summarizeTaskSchema,
   updateTaskSchema,
   updateUserSchema,
 } from "../server/validation.js";
@@ -57,6 +58,18 @@ test("task schemas reject operator keys, unknown fields, and invalid dates", () 
     dueDate: "2026-02-30",
   }).success, false);
   assert.equal(updateTaskSchema.safeParse({}).success, false);
+});
+
+test("task summary schema accepts task context and rejects empty or unsupported input", () => {
+  assert.deepEqual(summarizeTaskSchema.parse({
+    title: "  Ship dashboard  ",
+    description: "  Confirm final review  ",
+  }), {
+    title: "Ship dashboard",
+    description: "Confirm final review",
+  });
+  assert.equal(summarizeTaskSchema.safeParse({ title: "", description: " " }).success, false);
+  assert.equal(summarizeTaskSchema.safeParse({ title: "Ship dashboard", extra: true }).success, false);
 });
 
 test("registration normalizes email, applies safe defaults, and cannot choose a role", () => {

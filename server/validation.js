@@ -47,6 +47,11 @@ export const createTaskSchema = z.object({
 export const updateTaskSchema = z.object(taskFields).partial().strict()
   .refine((value) => Object.keys(value).length > 0, "At least one task field is required.");
 
+export const summarizeTaskSchema = z.object({
+  title: z.string().trim().max(80).default(""),
+  description: z.string().trim().max(240).default(""),
+}).strict().refine(({ title, description }) => title.length > 0 || description.length > 0);
+
 export const registerSchema = z.object({
   ...registrationFields,
   avatarColor: userFields.avatarColor.default("profile"),
