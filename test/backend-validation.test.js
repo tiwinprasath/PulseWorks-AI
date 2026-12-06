@@ -2,11 +2,19 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   createTaskSchema,
+  chatMessageSchema,
   registerSchema,
   summarizeTaskSchema,
   updateTaskSchema,
   updateUserSchema,
 } from "../server/validation.js";
+
+test("chat messages are trimmed, bounded, and reject unsupported fields", () => {
+  assert.deepEqual(chatMessageSchema.parse({ text: "  Ship it  " }), { text: "Ship it" });
+  assert.equal(chatMessageSchema.safeParse({ text: "   " }).success, false);
+  assert.equal(chatMessageSchema.safeParse({ text: "x".repeat(501) }).success, false);
+  assert.equal(chatMessageSchema.safeParse({ text: "Hello", authorId: "forged" }).success, false);
+});
 
 test("task creation trims allowed fields and applies safe defaults", () => {
   const result = createTaskSchema.parse({

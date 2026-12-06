@@ -5,6 +5,7 @@ import Task from "../models/Task.js";
 import { ApiError } from "../errors.js";
 import { requireAuth } from "../auth.js";
 import { createTaskSchema, objectIdSchema, updateTaskSchema, validateBody } from "../validation.js";
+import { publishActivity } from "../realtime.js";
 
 const router = Router();
 router.use(requireAuth);
@@ -68,6 +69,12 @@ router.get("/", async (req, res) => {
 
 router.post("/", validateBody(createTaskSchema), async (req, res) => {
   const task = await Task.create(req.validatedBody);
+  await publishActivity({
+    actor: req.user,
+    type: "task_created",
+    message: `created task “${task.title}”`,
+    targetId: task._id.toString(),
+  });
   res.status(201).json({ data: task });
 });
 
@@ -110,12 +117,28 @@ router.patch("/:id", validateBody(updateTaskSchema), async (req, res) => {
     runValidators: true,
   }).lean();
   if (!task) throw new ApiError(404, "NOT_FOUND", "Task not found.");
+  const type = Object.hasOwn(req.validatedBody, "completed")
+    ? req.validatedBody.completed ? "task_completed" : "task_reopened"
+    : "task_updated";
+  const action = type === "task_completed" ? "completed" : type === "task_reopened" ? "reopened" : "updated";
+  await publishActivity({
+    actor: req.user,
+    type,
+    message: `${action} task “${task.title}”`,
+    targetId: task._id.toString(),
+  });
   res.json({ data: task });
 });
 
 router.delete("/:id", async (req, res) => {
   const task = await Task.findByIdAndDelete(req.params.id);
   if (!task) throw new ApiError(404, "NOT_FOUND", "Task not found.");
+  await publishActivity({
+    actor: req.user,
+    type: "task_deleted",
+    message: `deleted task “${task.title}”`,
+    targetId: task._id.toString(),
+  });
   res.status(204).end();
 });
 

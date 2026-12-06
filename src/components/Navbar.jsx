@@ -11,7 +11,9 @@ const workspaceLinks = [
   { label: "Settings", icon: Settings2, id: "settings" },
 ];
 
-export default function Navbar({ onMenuClick, onHome, activePage, onNavigate, user, onLogout }) {
+export default function Navbar({
+  onMenuClick, onHome, activePage, onNavigate, user, onLogout, onNotificationsClick, notificationCount,
+}) {
   const initials = user.name.split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase();
   return (
     <header className="navbar">
@@ -34,9 +36,14 @@ export default function Navbar({ onMenuClick, onHome, activePage, onNavigate, us
           <span>Search anything...</span>
           <kbd><Command size={11} /> K</kbd>
         </button>
-        <button className="icon-button notification-button" aria-label="Notifications">
+        <button
+          className="icon-button notification-button"
+          onClick={onNotificationsClick}
+          aria-label={notificationCount ? `Notifications, ${notificationCount} unread` : "Notifications"}
+          title="Workspace activity and chat"
+        >
           <Bell size={19} />
-          <span className="notification-dot" />
+          {notificationCount > 0 && <span className="notification-count">{notificationCount > 9 ? "9+" : notificationCount}</span>}
         </button>
         <button className="profile-button" onClick={onLogout} aria-label={`Sign out ${user.name}`} title={`${user.name} (${user.role}) - sign out`}>
           <span className="avatar avatar--profile">{initials}</span>

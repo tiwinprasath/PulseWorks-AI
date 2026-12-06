@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { io } from "socket.io-client";
 import {
   ArrowDown, ArrowUpRight, Check, ChevronDown, CircleHelp, Plus, Sparkles, Target,
 } from "lucide-react";
@@ -9,6 +10,7 @@ import SystemBanner from "./components/SystemBanner.jsx";
 import TaskCard from "./components/TaskCard.jsx";
 import TaskForm from "./components/TaskForm.jsx";
 import AuthPage from "./components/AuthPage.jsx";
+import WorkspacePanel from "./components/WorkspacePanel.jsx";
 
 const todayLabel = new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric" }).format(new Date());
 const apiUrl = import.meta.env.VITE_API_URL ?? "http://localhost:3000";
@@ -50,6 +52,70 @@ export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [activePage, setActivePage] = useState("overview");
   const [taskLoadError, setTaskLoadError] = useState("");
+  const [activity, setActivity] = useState([]);
+  const [messages, setMessages] = useState([]);
+  const [socketConnected, setSocketConnected] = useState(false);
+  const [socketError, setSocketError] = useState("");
+  const [panelOpen, setPanelOpen] = useState(false);
+  const [panelTab, setPanelTab] = useState("activity");
+  const [unreadActivity, setUnreadActivity] = useState(0);
+  const [unreadChat, setUnreadChat] = useState(0);
+  const socketRef = useRef(null);
+  const panelOpenRef = useRef(panelOpen);
+  const panelTabRef = useRef(panelTab);
+  panelOpenRef.current = panelOpen;
+  panelTabRef.current = panelTab;
+
+  useEffect(() => {
+    if (!user) {
+      setActivity([]);
+      setMessages([]);
+      setSocketConnected(false);
+      setUnreadActivity(0);
+      setUnreadChat(0);
+      setPanelOpen(false);
+      return undefined;
+    }
+
+    const socket = io(apiUrl, { withCredentials: true });
+    socketRef.current = socket;
+    socket.on("connect", () => {
+      setSocketConnected(true);
+      setSocketError("");
+    });
+    socket.on("disconnect", () => setSocketConnected(false));
+    socket.on("connect_error", () => {
+      setSocketConnected(false);
+      setSocketError("Live updates are unavailable. Reconnecting…");
+    });
+    socket.on("workspace:initial", ({ activity: initialActivity, messages: initialMessages }) => {
+      setActivity((current) => {
+        const byId = new Map([...initialActivity, ...current].map((item) => [item._id, item]));
+        return [...byId.values()].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).slice(0, 30);
+      });
+      setMessages((current) => {
+        const byId = new Map([...initialMessages, ...current].map((item) => [item._id, item]));
+        return [...byId.values()].sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt)).slice(-50);
+      });
+    });
+    socket.on("activity:new", (item) => {
+      setActivity((current) => [item, ...current.filter((entry) => entry._id !== item._id)].slice(0, 30));
+      if (!panelOpenRef.current || panelTabRef.current !== "activity") {
+        setUnreadActivity((count) => count + 1);
+      }
+    });
+    socket.on("chat:new", (message) => {
+      setMessages((current) => [...current.filter((entry) => entry._id !== message._id), message].slice(-50));
+      if (!panelOpenRef.current || panelTabRef.current !== "chat") {
+        setUnreadChat((count) => count + 1);
+      }
+    });
+    socket.on("workspace:error", ({ message }) => setSocketError(message));
+    return () => {
+      socket.disconnect();
+      socketRef.current = null;
+    };
+  }, [user]);
 
   useEffect(() => {
     let active = true;
@@ -101,6 +167,33 @@ export default function App() {
     setSidebarOpen(false);
   };
 
+  const openWorkspacePanel = (tab = "activity") => {
+    setPanelTab(tab);
+    setPanelOpen(true);
+    if (tab === "activity") setUnreadActivity(0);
+    else setUnreadChat(0);
+  };
+
+  const changePanelTab = (tab) => {
+    setPanelTab(tab);
+    if (tab === "activity") setUnreadActivity(0);
+    else setUnreadChat(0);
+  };
+
+  const sendChatMessage = (text) => new Promise((resolve, reject) => {
+    const socket = socketRef.current;
+    if (!socket?.connected) {
+      reject(new Error("Chat is reconnecting. Please try again."));
+      return;
+    }
+    const timeout = window.setTimeout(() => reject(new Error("The message timed out. Please try again.")), 6000);
+    socket.emit("chat:send", { text }, (response) => {
+      window.clearTimeout(timeout);
+      if (response?.ok) resolve(response.data);
+      else reject(new Error(response?.message ?? "Your message could not be sent."));
+    });
+  });
+
   const createTask = async ({ attachmentFiles, ...values }) => {
     let attachments = [];
     if (attachmentFiles.length) {
@@ -132,6 +225,7 @@ export default function App() {
       if (!response.ok) throw new Error("You couldn't be signed out. Please try again.");
       setUser(null);
       setTasks([]);
+      setPanelOpen(false);
     } catch (error) {
       setTaskLoadError(error instanceof Error ? error.message : "You couldn't be signed out.");
     }
@@ -156,6 +250,8 @@ export default function App() {
         onNavigate={navigatePage}
         user={user}
         onLogout={logout}
+        onNotificationsClick={() => openWorkspacePanel()}
+        notificationCount={unreadActivity + unreadChat}
       />
       <SystemBanner />
       <div className="workspace">
@@ -227,8 +323,15 @@ export default function App() {
               </section>
 
               <section className="activity-card">
-                <div className="aside-heading"><h2>Team activity</h2><button className="text-button">See all <ArrowUpRight size={13} /></button></div>
-                <div className="activity-empty">Team activity will appear here as work gets underway.</div>
+                <div className="aside-heading"><h2>Team activity</h2><button className="text-button" onClick={() => openWorkspacePanel("activity")}>See all <ArrowUpRight size={13} /></button></div>
+                <div className="activity-list">
+                  {activity.length ? activity.slice(0, 3).map((item) => (
+                    <div className="activity-item" key={item._id}>
+                      <span className={`avatar avatar--${item.actorColor ?? "profile"}`}>{item.actorName.split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase()}</span>
+                      <div className="activity-copy"><p><strong>{item.actorName}</strong> {item.message}</p><span>{new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" }).format(new Date(item.createdAt))}</span></div>
+                    </div>
+                  )) : <div className="activity-empty">{socketConnected ? "Team activity will appear here as work gets underway." : "Connecting to team activity…"}</div>}
+                </div>
               </section>
 
               <div className="aside-help"><CircleHelp size={14} /> Need help getting started? <button>Take a tour <ArrowUpRight size={12} /></button></div>
@@ -247,6 +350,18 @@ export default function App() {
         </main>
       </div>
       {showForm && <TaskForm onClose={() => setShowForm(false)} onCreate={createTask} />}
+      <WorkspacePanel
+        open={panelOpen}
+        onClose={() => setPanelOpen(false)}
+        activeTab={panelTab}
+        onTabChange={changePanelTab}
+        activity={activity}
+        messages={messages}
+        user={user}
+        connected={socketConnected}
+        error={socketError}
+        onSendMessage={sendChatMessage}
+      />
     </div>
   );
 }

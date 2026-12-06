@@ -4,14 +4,8 @@ import helmet from "helmet";
 import aiRouter from "./routes/ai.js";
 import tasksRouter from "./routes/tasks.js";
 import usersRouter from "./routes/users.js";
+import { allowedOrigins } from "./cors.js";
 import { ApiError, errorHandler, notFoundHandler } from "./errors.js";
-
-const allowedOrigins = new Set(
-  (process.env.CORS_ORIGINS ?? "http://localhost:5173")
-    .split(",")
-    .map((origin) => origin.trim())
-    .filter(Boolean),
-);
 
 const app = express();
 

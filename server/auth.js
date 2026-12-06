@@ -104,8 +104,8 @@ export function clearSessionCookie(res) {
   });
 }
 
-function getSessionToken(req) {
-  const cookie = req.headers.cookie?.split(";").map((part) => part.trim())
+export function getSessionToken(request) {
+  const cookie = request.headers.cookie?.split(";").map((part) => part.trim())
     .find((part) => part.startsWith(`${cookieName}=`));
   if (!cookie) return null;
   try {

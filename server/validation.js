@@ -52,6 +52,10 @@ export const summarizeTaskSchema = z.object({
   description: z.string().trim().max(240).default(""),
 }).strict().refine(({ title, description }) => title.length > 0 || description.length > 0);
 
+export const chatMessageSchema = z.object({
+  text: z.string().trim().min(1).max(500),
+}).strict();
+
 export const registerSchema = z.object({
   ...registrationFields,
   avatarColor: userFields.avatarColor.default("profile"),

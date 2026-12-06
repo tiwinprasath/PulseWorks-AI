@@ -56,6 +56,19 @@ All create and update bodies are validated against strict schemas: unsupported
 fields are rejected, accepted strings are trimmed, and MongoDB operators cannot
 be supplied as fields. API errors use a consistent JSON response.
 
+## Live activity and team chat
+
+The backend attaches a Socket.IO server to the same HTTP port as the API. Its
+handshake uses the existing HttpOnly session cookie, and only authenticated
+accounts can join the workspace activity and chat channel. Keep the frontend
+origin in `CORS_ORIGINS` when deploying the app and API on different origins.
+
+Creating, updating, completing, reopening, or deleting a task adds a persisted
+workspace activity item and broadcasts it to connected users. The notification
+bell opens the activity feed and team chat. Chat messages are stored in MongoDB,
+limited to 500 characters, and delivered live to other signed-in workspace
+members.
+
 Run backend validation tests with `npm run test:backend`.
 
 ## Environment
