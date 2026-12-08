@@ -11,6 +11,11 @@ npm run dev
 ```
 
 Open the local URL printed by Vite. To create a production build, run `npm run build`.
+`npm run dev` starts both the Vite frontend and the Express API. Run
+`npm run dev:frontend` or `npm run dev:backend` separately when needed.
+In development, API and live updates use Vite's same-origin proxy so session
+cookies work whether the frontend is opened at `localhost` or `127.0.0.1`.
+Set `VITE_API_URL` only when connecting to an API hosted separately.
 
 ## Backend API
 
@@ -69,13 +74,16 @@ bell opens the activity feed and team chat. Chat messages are stored in MongoDB,
 limited to 500 characters, and delivered live to other signed-in workspace
 members.
 
-Run backend validation tests with `npm run test:backend`.
+Run backend validation tests with `npm run test:backend`. Auth and task/user CRUD
+route tests run with `npm run test:jest`; they mock persistence and do not require
+a MongoDB instance.
 
 ## Environment
 
 | Variable | Description |
 | --- | --- |
 | `VITE_APP_NAME` | Workspace application name |
+| `VITE_API_URL` | Optional base URL for a separately hosted API |
 | `VITE_SYSTEM_BANNER` | Set to `false` to hide the connectivity banner |
 | `PORT` | Backend port (defaults to `3000`) |
 | `MONGO_URI` | MongoDB connection string |

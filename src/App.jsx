@@ -13,7 +13,7 @@ import AuthPage from "./components/AuthPage.jsx";
 import WorkspacePanel from "./components/WorkspacePanel.jsx";
 
 const todayLabel = new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric" }).format(new Date());
-const apiUrl = import.meta.env.VITE_API_URL ?? "http://localhost:3000";
+const apiUrl = import.meta.env.VITE_API_URL ?? "";
 const assigneeColors = { "Jordan Davis": ["JD", "profile"], "Sam Rivera": ["SR", "sam"], "Morgan Lee": ["ML", "morgan"], "Alex Chen": ["AC", "alex"] };
 
 function normalizeTask(task) {

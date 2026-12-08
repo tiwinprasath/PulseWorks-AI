@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-const apiUrl = import.meta.env.VITE_API_URL ?? "http://localhost:3000";
+const apiUrl = import.meta.env.VITE_API_URL ?? "";
 
 export default function AuthPage({ onAuthenticated }) {
   const [mode, setMode] = useState("login");

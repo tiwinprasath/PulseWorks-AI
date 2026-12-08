@@ -20,7 +20,10 @@ test("JWT sessions are signed and cookies are HttpOnly", () => {
   try {
     const token = createSessionToken("user-id");
     assert.equal(verifySessionToken(token), "user-id");
-    const tamperedToken = `${token.slice(0, -1)}${token.endsWith("a") ? "b" : "a"}`;
+    const signatureStart = token.lastIndexOf(".") + 1;
+    const signature = token.slice(signatureStart);
+    const tamperedSignature = `${signature.startsWith("A") ? "B" : "A"}${signature.slice(1)}`;
+    const tamperedToken = `${token.slice(0, signatureStart)}${tamperedSignature}`;
     assert.throws(() => verifySessionToken(tamperedToken), { code: "UNAUTHENTICATED" });
 
     let cookie;

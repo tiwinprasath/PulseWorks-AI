@@ -5,7 +5,7 @@ import { CalendarDays, Paperclip, Sparkles, X } from "lucide-react";
 const maxAttachmentSize = 5 * 1024 * 1024;
 const maxAttachments = 5;
 const allowedAttachmentTypes = new Set(["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"]);
-const apiUrl = import.meta.env.VITE_API_URL ?? "http://localhost:3000";
+const apiUrl = import.meta.env.VITE_API_URL ?? "";
 const taskSchema = z.object({
   title: z.string().trim().min(3, "Add at least 3 characters to the title.").max(80, "Keep the title under 80 characters."),
   description: z.string().trim().max(240, "Description must be 240 characters or fewer."),

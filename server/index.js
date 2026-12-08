@@ -1,8 +1,15 @@
-import "dotenv/config";
+import dotenv from "dotenv";
 import { createServer } from "node:http";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import mongoose from "mongoose";
-import app from "./app.js";
-import { createRealtimeServer } from "./realtime.js";
+
+dotenv.config({ path: resolve(dirname(fileURLToPath(import.meta.url)), "../.env") });
+
+const [{ default: app }, { createRealtimeServer }] = await Promise.all([
+  import("./app.js"),
+  import("./realtime.js"),
+]);
 
 const port = Number(process.env.PORT ?? 3000);
 const mongoUri = process.env.MONGO_URI;
