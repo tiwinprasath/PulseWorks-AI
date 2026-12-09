@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  createSessionToken, hashPassword, setSessionCookie, verifyPassword, verifySessionToken,
+  clearSessionCookie, createSessionToken, hashPassword, setSessionCookie, verifyPassword, verifySessionToken,
 } from "../server/auth.js";
 
 test("password hashes are salted and verify only the matching password", async () => {
@@ -14,9 +14,37 @@ test("password hashes are salted and verify only the matching password", async (
   assert.equal(await verifyPassword("password", "invalid-hash"), false);
 });
 
+test("production session cookies support secure cross-origin deployments", () => {
+  const previousEnvironment = process.env.NODE_ENV;
+  process.env.NODE_ENV = "production";
+  try {
+    let sessionCookie;
+    let clearedCookie;
+    setSessionCookie({
+      cookie: (name, value, options) => { sessionCookie = { name, value, options }; },
+    }, "test-token");
+    clearSessionCookie({
+      clearCookie: (name, options) => { clearedCookie = { name, options }; },
+    });
+
+    for (const cookie of [sessionCookie, clearedCookie]) {
+      assert.equal(cookie.name, "pulseworks_session");
+      assert.equal(cookie.options.httpOnly, true);
+      assert.equal(cookie.options.secure, true);
+      assert.equal(cookie.options.sameSite, "none");
+      assert.equal(cookie.options.path, "/");
+    }
+  } finally {
+    if (previousEnvironment === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previousEnvironment;
+  }
+});
+
 test("JWT sessions are signed and cookies are HttpOnly", () => {
   const previousSecret = process.env.JWT_SECRET;
+  const previousEnvironment = process.env.NODE_ENV;
   process.env.JWT_SECRET = "test-secret-with-at-least-32-characters";
+  process.env.NODE_ENV = "test";
   try {
     const token = createSessionToken("user-id");
     assert.equal(verifySessionToken(token), "user-id");
@@ -35,5 +63,7 @@ test("JWT sessions are signed and cookies are HttpOnly", () => {
   } finally {
     if (previousSecret === undefined) delete process.env.JWT_SECRET;
     else process.env.JWT_SECRET = previousSecret;
+    if (previousEnvironment === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previousEnvironment;
   }
 });

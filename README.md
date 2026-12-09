@@ -29,9 +29,11 @@ npm run dev:backend
 
 The API listens on port `3000` by default. `CORS_ORIGINS` is a comma-separated
 list of permitted browser origins; requests without an `Origin` header are
-allowed for tools and server-to-server use. Accounts are created at
-`POST /api/users/register` and authenticated at `POST /api/users/login`.
-Both return a seven-day JWT in an HttpOnly, SameSite=Lax cookie. Use
+allowed for tools and server-to-server use. Create accounts with
+`POST /api/users/register` and sign in with `POST /api/users/login`.
+Both return a seven-day JWT in an HttpOnly cookie. The cookie uses
+SameSite=Lax locally and SameSite=None; Secure in production so browsers can
+send it between the Vercel frontend and Render API over HTTPS. Use
 `POST /api/users/logout` to clear it and `GET /api/users/me` to retrieve the
 current account. Task endpoints require a signed-in user. User listing,
 reading, editing (including role changes), and deletion require an admin;
@@ -77,6 +79,27 @@ members.
 Run backend validation tests with `npm run test:backend`. Auth and task/user CRUD
 route tests run with `npm run test:jest`; they mock persistence and do not require
 a MongoDB instance.
+
+## Deploying to Vercel and Render
+
+Deploy the frontend and API as separate services from this repository:
+
+1. Import the repository into Vercel with the project root as its Root
+   Directory and deploy once to get the frontend origin, such as
+   `https://your-project.vercel.app`. Vercel uses `vercel.json` to build the
+   Vite app and serve client-side routes.
+2. Create a Render Web Service using `render.yaml`. Provide `MONGO_URI` for a
+   hosted MongoDB database and set `CORS_ORIGINS` to the exact Vercel origin.
+   Add any custom-domain origins as comma-separated values. Render generates
+   `JWT_SECRET` from the Blueprint configuration. The API health check is
+   available at `/api/health`.
+3. Set Vercel's `VITE_API_URL` to the Render service origin, such as
+   `https://your-api.onrender.com`, with no trailing slash, then redeploy the
+   frontend. If you change either public domain, update both service settings.
+
+The `VITE_API_URL` value is public frontend configuration; never put API
+secrets in Vercel `VITE_*` variables. Optional `CLOUDINARY_*` and
+`OPENAI_API_KEY` values belong in the Render service environment.
 
 ## Environment
 

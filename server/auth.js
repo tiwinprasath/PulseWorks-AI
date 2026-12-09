@@ -89,7 +89,7 @@ export function setSessionCookie(res, token) {
   res.cookie(cookieName, token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
+    sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
     path: "/",
     maxAge: tokenLifetimeSeconds * 1000,
   });
@@ -99,7 +99,7 @@ export function clearSessionCookie(res) {
   res.clearCookie(cookieName, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
+    sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
     path: "/",
   });
 }
