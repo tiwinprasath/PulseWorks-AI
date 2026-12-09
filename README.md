@@ -93,9 +93,11 @@ Deploy the frontend and API as separate services from this repository:
    Add any custom-domain origins as comma-separated values. Render generates
    `JWT_SECRET` from the Blueprint configuration. The API health check is
    available at `/api/health`.
-3. Set Vercel's `VITE_API_URL` to the Render service origin, such as
-   `https://your-api.onrender.com`, with no trailing slash, then redeploy the
-   frontend. If you change either public domain, update both service settings.
+3. The production frontend uses the Render API URL from `.env.production`.
+   If `VITE_API_URL` is set in Vercel's project settings, update it to the same
+   Render URL because Vercel environment variables override the file. Redeploy
+   the frontend after changing it. If you change either public domain, update
+   both service settings.
 
 The `VITE_API_URL` value is public frontend configuration; never put API
 secrets in Vercel `VITE_*` variables. Optional `CLOUDINARY_*` and
