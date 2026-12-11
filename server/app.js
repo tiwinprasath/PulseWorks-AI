@@ -11,26 +11,43 @@ const app = express();
 
 app.disable("x-powered-by");
 app.use(helmet());
-app.use(cors({
-  origin(origin, callback) {
-    if (!origin || allowedOrigins.has(origin)) {
-      callback(null, true);
-      return;
-    }
-    callback(new ApiError(403, "ORIGIN_NOT_ALLOWED", "This origin is not allowed."));
-  },
-  methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
-  allowedHeaders: ["Content-Type"],
-  credentials: true,
-}));
+
+app.use(
+  cors({
+    origin(origin, callback) {
+      if (!origin || allowedOrigins.has(origin)) {
+        callback(null, true);
+        return;
+      }
+
+      callback(
+        new ApiError(
+          403,
+          "ORIGIN_NOT_ALLOWED",
+          "This origin is not allowed."
+        )
+      );
+    },
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: [
+      "Content-Type",
+      "Authorization",
+    ],
+    credentials: true,
+    optionsSuccessStatus: 204,
+  })
+);
+
 app.use(express.json({ limit: "10kb" }));
 
 app.get("/api/health", (req, res) => {
   res.json({ status: "ok" });
 });
+
 app.use("/api/ai", aiRouter);
 app.use("/api/tasks", tasksRouter);
 app.use("/api/users", usersRouter);
+
 app.use(notFoundHandler);
 app.use(errorHandler);
 
