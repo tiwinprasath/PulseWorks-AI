@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowLeft, ArrowUpRight, Check, FolderKanban, Plus, Settings2, Sparkles } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Check, FolderKanban, Plus, Send, Settings2, Sparkles } from "lucide-react";
 import TaskCard from "./TaskCard.jsx";
 import { projects } from "./Sidebar.jsx";
 import ExternalTaskFeed from "./ExternalTaskFeed.jsx";
@@ -20,9 +20,14 @@ function EmptyState({ title, message }) {
   return <div className="module-empty"><span><FolderKanban size={18} /></span><strong>{title}</strong><p>{message}</p></div>;
 }
 
-export default function ModulePage({ page, tasks, onToggleTask, onCreateTask, onNavigate }) {
+export default function ModulePage({ page, tasks, onToggleTask, onCreateTask, onNavigate, onAskDocuments }) {
   const [workspaceName, setWorkspaceName] = useState("Acme Studio");
   const [saved, setSaved] = useState(false);
+  const [selectedTaskId, setSelectedTaskId] = useState("");
+  const [question, setQuestion] = useState("");
+  const [answer, setAnswer] = useState(null);
+  const [questionError, setQuestionError] = useState("");
+  const [asking, setAsking] = useState(false);
   const projectName = page.startsWith("project:") ? page.slice("project:".length) : null;
   const project = projects.find((item) => item.name === projectName);
   const [title, description] = project
@@ -31,6 +36,24 @@ export default function ModulePage({ page, tasks, onToggleTask, onCreateTask, on
   const visibleTasks = project ? tasks.filter((task) => task.project === project.name) : tasks;
   const completedTasks = tasks.filter((task) => task.completed).length;
   const completionRate = tasks.length ? Math.round((completedTasks / tasks.length) * 100) : 0;
+  const tasksWithDocuments = tasks.filter((task) => task.documents?.length);
+  const activeDocumentTask = tasksWithDocuments.find((task) => task.id === selectedTaskId) ?? tasksWithDocuments[0];
+
+  const submitQuestion = async (event) => {
+    event.preventDefault();
+    const value = question.trim();
+    if (!activeDocumentTask || !value || asking) return;
+    setAsking(true);
+    setQuestionError("");
+    setAnswer(null);
+    try {
+      setAnswer(await onAskDocuments(activeDocumentTask.id, value));
+    } catch (error) {
+      setQuestionError(error instanceof Error ? error.message : "The documents could not be searched.");
+    } finally {
+      setAsking(false);
+    }
+  };
 
   return (
     <section className="module-page">
@@ -95,9 +118,53 @@ export default function ModulePage({ page, tasks, onToggleTask, onCreateTask, on
       )}
 
       {page === "ai-workspace" && (
-        <div className="module-panel module-notice">
-          <span className="module-notice-icon"><Sparkles size={20} /></span>
-          <div><h2>AI workspace is ready to connect</h2><p>Connect an AI provider and document search service to enable answers grounded in your project files. No AI service is configured yet.</p></div>
+        <div className="module-panel document-qa">
+          <div className="document-qa__intro">
+            <span className="module-notice-icon"><Sparkles size={20} /></span>
+            <div><h2>Ask questions about your documents</h2><p>Answers are grounded in the selected task's attached PDF, DOCX, and TXT files.</p></div>
+          </div>
+          {tasksWithDocuments.length ? (
+            <form className="document-qa__form" onSubmit={submitQuestion}>
+              <label className="form-field">
+                <span>Task documents</span>
+                <select
+                  value={activeDocumentTask?.id ?? ""}
+                  onChange={(event) => {
+                    setSelectedTaskId(event.target.value);
+                    setAnswer(null);
+                    setQuestionError("");
+                  }}
+                >
+                  {tasksWithDocuments.map((task) => (
+                    <option key={task.id} value={task.id}>{task.title} ({task.documents.length})</option>
+                  ))}
+                </select>
+              </label>
+              <label className="form-field">
+                <span>Your question</span>
+                <textarea
+                  value={question}
+                  onChange={(event) => setQuestion(event.target.value)}
+                  placeholder="What are the key requirements in this document?"
+                  maxLength={1000}
+                  rows={3}
+                />
+              </label>
+              <button className="button button--primary" type="submit" disabled={asking || !question.trim()}>
+                <Send size={14} />{asking ? "Searching documents..." : "Ask Pulse AI"}
+              </button>
+              {questionError && <p className="submit-error" role="alert">{questionError}</p>}
+              {answer && (
+                <section className="document-qa__answer" aria-live="polite">
+                  <h3>Answer</h3>
+                  <p>{answer.answer}</p>
+                  {answer.sources?.length > 0 && <small>Sources: {answer.sources.join(", ")}</small>}
+                </section>
+              )}
+            </form>
+          ) : (
+            <p className="document-qa__empty">No task documents yet. Add PDF, DOCX, or TXT files when creating a task to ask questions about them here.</p>
+          )}
         </div>
       )}
 

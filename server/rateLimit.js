@@ -1,6 +1,6 @@
 import { ApiError } from "./errors.js";
 
-export function createUserRateLimiter({ limit, windowMs, now = Date.now }) {
+export function createUserRateLimiter({ limit, windowMs, now = Date.now, message = "Too many summary requests. Please try again later." }) {
   const requestsByUser = new Map();
   let nextCleanupAt = 0;
 
@@ -23,7 +23,7 @@ export function createUserRateLimiter({ limit, windowMs, now = Date.now }) {
 
     if (current.count >= limit) {
       res.set("Retry-After", String(Math.ceil((current.resetAt - currentTime) / 1000)));
-      return next(new ApiError(429, "RATE_LIMITED", "Too many summary requests. Please try again later."));
+      return next(new ApiError(429, "RATE_LIMITED", message));
     }
 
     current.count += 1;

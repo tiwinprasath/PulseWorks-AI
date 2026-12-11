@@ -1,4 +1,4 @@
-import { CalendarDays, MessageCircle, MoreHorizontal, Paperclip } from "lucide-react";
+import { CalendarDays, FileText, MessageCircle, MoreHorizontal, Paperclip } from "lucide-react";
 
 const priorityLabels = { high: "High", medium: "Medium", low: "Low" };
 
@@ -27,6 +27,11 @@ export default function TaskCard({ task, onToggle }) {
           {task.attachments?.map((url, index) => (
             <a className="task-attachment" href={url} target="_blank" rel="noreferrer" key={url}>
               <Paperclip size={13} />Image {index + 1}
+            </a>
+          ))}
+          {task.documents?.map((document) => (
+            <a className="task-attachment" href={document.url} target="_blank" rel="noreferrer" key={document.url}>
+              <FileText size={13} />{document.name}
             </a>
           ))}
           <span className="task-assignee" title={task.assignee.name}>

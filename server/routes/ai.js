@@ -2,10 +2,21 @@ import { Router } from "express";
 import { requireAuth } from "../auth.js";
 import { ApiError } from "../errors.js";
 import { createUserRateLimiter } from "../rateLimit.js";
-import { summarizeTaskSchema, validateBody } from "../validation.js";
+import {
+  askDocumentQuestionSchema,
+  summarizeTaskSchema,
+  validateBody,
+} from "../validation.js";
+import Task from "../models/Task.js";
+import { answerDocumentQuestion } from "../documentQa.js";
 
 const router = Router();
 const rateLimit = createUserRateLimiter({ limit: 10, windowMs: 15 * 60 * 1000 });
+const questionRateLimit = createUserRateLimiter({
+  limit: 10,
+  windowMs: 15 * 60 * 1000,
+  message: "Too many document questions. Please try again later.",
+});
 const providerTimeoutMs = 20_000;
 
 router.use(requireAuth);
@@ -75,6 +86,14 @@ export async function summarizeWithProvider({ title, description }) {
 router.post("/summarize", validateBody(summarizeTaskSchema), rateLimit, async (req, res) => {
   const summary = await summarizeWithProvider(req.validatedBody);
   res.json({ data: { summary } });
+});
+
+router.post("/ask", validateBody(askDocumentQuestionSchema), questionRateLimit, async (req, res) => {
+  const { taskId, question } = req.validatedBody;
+  const task = await Task.findById(taskId).select("_id title documents").lean();
+  if (!task) throw new ApiError(404, "NOT_FOUND", "Task not found.");
+  const result = await answerDocumentQuestion({ task, question });
+  res.json({ data: result });
 });
 
 export default router;

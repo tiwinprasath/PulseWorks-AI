@@ -53,6 +53,16 @@ stored as secure Cloudinary URLs on the task document. Configure
 `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` in
 `.env` to enable uploads. Only JPEG, PNG, WebP, GIF, and AVIF images up to 5 MB
 each are accepted (up to five images per task).
+Tasks can also include up to five PDF, DOCX, or TXT documents (5 MB each).
+Documents are stored as Cloudinary raw files. The AI workspace answers
+questions against a task's documents using OpenAI embeddings and either MongoDB
+Atlas Vector Search or Pinecone. Configure `OPENAI_API_KEY` and
+`VECTOR_DB_PROVIDER` (`mongodb` or `pinecone`) on the backend. MongoDB is the
+default; create an Atlas Vector Search index named `document_vector_index` on
+the `documentchunks` collection with `embedding` as a 1536-dimensional cosine
+vector, and `taskId` and `documentUrl` as filter fields. For Pinecone, create an
+index with 1536 dimensions and configure its HTTPS host and API key. Documents are embedded
+when a question is asked, and matching passages ground the answer.
 The task form can summarize a task title and description through the
 authenticated `POST /api/ai/summarize` proxy. Configure `OPENAI_API_KEY` on the
 backend (and optionally `OPENAI_MODEL`) to enable it. The endpoint accepts at
@@ -100,8 +110,8 @@ Deploy the frontend and API as separate services from this repository:
    both service settings.
 
 The `VITE_API_URL` value is public frontend configuration; never put API
-secrets in Vercel `VITE_*` variables. Optional `CLOUDINARY_*` and
-`OPENAI_API_KEY` values belong in the Render service environment.
+secrets in Vercel `VITE_*` variables. Optional `CLOUDINARY_*`, `OPENAI_*`, and
+vector database settings belong in the Render service environment.
 
 ## Environment
 
@@ -117,6 +127,13 @@ secrets in Vercel `VITE_*` variables. Optional `CLOUDINARY_*` and
 | `CLOUDINARY_CLOUD_NAME` | Cloudinary cloud name used for task image uploads |
 | `CLOUDINARY_API_KEY` | Cloudinary API key (server-side only) |
 | `CLOUDINARY_API_SECRET` | Cloudinary API secret (server-side only) |
+| `OPENAI_API_KEY` | Server-side key for document embeddings and AI answers |
+| `OPENAI_MODEL` | Chat completion model used for document answers |
+| `OPENAI_EMBEDDING_MODEL` | Embedding model; must produce 1536 dimensions |
+| `VECTOR_DB_PROVIDER` | `mongodb` (default) or `pinecone` |
+| `MONGODB_VECTOR_INDEX` | Atlas Vector Search index name |
+| `PINECONE_API_KEY` | Pinecone API key (only with the Pinecone provider) |
+| `PINECONE_INDEX_HOST` | HTTPS host for the configured Pinecone index |
 
 The Tasks page also reads up to five sample tasks from the public
 [JSONPlaceholder todos API](https://jsonplaceholder.typicode.com/). This is a

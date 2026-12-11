@@ -25,6 +25,7 @@ function normalizeTask(task) {
     dueDate: date ? new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" }).format(new Date(`${date}T00:00:00`)) : "",
     assignee: { name: task.assignee, initials, color },
     attachments: task.attachments ?? [],
+    documents: task.documents ?? [],
   };
 }
 
@@ -194,12 +195,22 @@ export default function App() {
     });
   });
 
-  const createTask = async ({ attachmentFiles, ...values }) => {
+  const createTask = async ({ attachmentFiles, documentFiles, ...values }) => {
     let attachments = [];
+    let documents = [];
     if (attachmentFiles.length) {
       const uploadForm = new FormData();
       attachmentFiles.forEach((file) => uploadForm.append("attachments", file));
       attachments = await fetch(`${apiUrl}/api/tasks/attachments`, {
+        method: "POST",
+        credentials: "include",
+        body: uploadForm,
+      }).then(readApiResponse);
+    }
+    if (documentFiles.length) {
+      const uploadForm = new FormData();
+      documentFiles.forEach((file) => uploadForm.append("documents", file));
+      documents = await fetch(`${apiUrl}/api/tasks/documents`, {
         method: "POST",
         credentials: "include",
         body: uploadForm,
@@ -210,11 +221,18 @@ export default function App() {
       method: "POST",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...values, attachments }),
+      body: JSON.stringify({ ...values, attachments, documents }),
     }).then(readApiResponse);
     setTasks((current) => [normalizeTask(task), ...current]);
     setTaskLoadError("");
   };
+
+  const askDocuments = async (taskId, question) => fetch(`${apiUrl}/api/ai/ask`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ taskId, question }),
+  }).then(readApiResponse);
 
   const logout = async () => {
     try {
@@ -344,6 +362,7 @@ export default function App() {
               onToggleTask={toggleTask}
               onCreateTask={() => setShowForm(true)}
               onNavigate={navigatePage}
+              onAskDocuments={askDocuments}
             />
           )}
           <footer className="page-footer"><span>© 2025 PulseWorks AI</span><span>Built for teams that do great work <span className="footer-heart">♥</span></span></footer>

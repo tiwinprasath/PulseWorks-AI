@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   createTaskSchema,
+  askDocumentQuestionSchema,
   chatMessageSchema,
   registerSchema,
   summarizeTaskSchema,
@@ -48,6 +49,50 @@ test("task attachment URLs must be secure Cloudinary image URLs", () => {
   assert.equal(createTaskSchema.safeParse({
     ...task,
     attachments: ["https://example.com/image.jpg"],
+  }).success, false);
+});
+
+test("task documents accept only supported types and secure Cloudinary raw URLs", () => {
+  const document = {
+    name: "requirements.pdf",
+    type: "application/pdf",
+    url: "https://res.cloudinary.com/demo/raw/upload/requirements.pdf",
+  };
+  assert.equal(createTaskSchema.safeParse({
+    title: "Ship dashboard",
+    project: "Website",
+    assignee: "Jordan Davis",
+    dueDate: "2026-12-10",
+    documents: [document],
+  }).success, true);
+  assert.equal(createTaskSchema.safeParse({
+    title: "Ship dashboard",
+    project: "Website",
+    assignee: "Jordan Davis",
+    dueDate: "2026-12-10",
+    documents: [{ ...document, url: "https://example.com/requirements.pdf" }],
+  }).success, false);
+  assert.equal(createTaskSchema.safeParse({
+    title: "Ship dashboard",
+    project: "Website",
+    assignee: "Jordan Davis",
+    dueDate: "2026-12-10",
+    documents: [{ ...document, type: "application/zip" }],
+  }).success, false);
+});
+
+test("document questions require a valid task ID and bounded question", () => {
+  assert.deepEqual(askDocumentQuestionSchema.parse({
+    taskId: "0123456789abcdef01234567",
+    question: "  What are the requirements? ",
+  }), {
+    taskId: "0123456789abcdef01234567",
+    question: "What are the requirements?",
+  });
+  assert.equal(askDocumentQuestionSchema.safeParse({ taskId: "invalid", question: "Anything?" }).success, false);
+  assert.equal(askDocumentQuestionSchema.safeParse({
+    taskId: "0123456789abcdef01234567",
+    question: "x".repeat(1001),
   }).success, false);
 });
 

@@ -11,12 +11,28 @@ const cloudinaryImageUrl = z.string().url().refine((value) => {
   const url = new URL(value);
   return url.protocol === "https:" && url.hostname === "res.cloudinary.com";
 }, "Attachments must be HTTPS Cloudinary image URLs.");
+const cloudinaryDocumentUrl = z.string().url().refine((value) => {
+  const url = new URL(value);
+  return url.protocol === "https:"
+    && url.hostname === "res.cloudinary.com"
+    && url.pathname.includes("/raw/upload/");
+}, "Documents must be HTTPS Cloudinary raw file URLs.");
+const documentSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  type: z.enum([
+    "application/pdf",
+    "text/plain",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  ]),
+  url: cloudinaryDocumentUrl,
+}).strict();
 
 const taskFields = {
   title: z.string().trim().min(3).max(80),
   description: z.string().trim().max(240),
   priority: z.enum(["low", "medium", "high"]),
   attachments: z.array(cloudinaryImageUrl).max(5),
+  documents: z.array(documentSchema).max(5),
   project: z.string().trim().min(1).max(80),
   assignee: z.string().trim().min(1).max(80),
   dueDate: dateOnly,
@@ -41,6 +57,7 @@ export const createTaskSchema = z.object({
   description: taskFields.description.default(""),
   priority: taskFields.priority.default("medium"),
   attachments: taskFields.attachments.default([]),
+  documents: taskFields.documents.default([]),
   completed: taskFields.completed.default(false),
 }).strict();
 
@@ -51,6 +68,11 @@ export const summarizeTaskSchema = z.object({
   title: z.string().trim().max(80).default(""),
   description: z.string().trim().max(240).default(""),
 }).strict().refine(({ title, description }) => title.length > 0 || description.length > 0);
+
+export const askDocumentQuestionSchema = z.object({
+  taskId: z.string().regex(/^[a-f\d]{24}$/i),
+  question: z.string().trim().min(1).max(1000),
+}).strict();
 
 export const chatMessageSchema = z.object({
   text: z.string().trim().min(1).max(500),

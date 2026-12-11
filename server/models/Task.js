@@ -5,6 +5,14 @@ const taskSchema = new mongoose.Schema({
   description: { type: String, default: "", trim: true, maxlength: 240 },
   priority: { type: String, enum: ["low", "medium", "high"], default: "medium" },
   attachments: { type: [String], default: [] },
+  documents: {
+    type: [{
+      name: { type: String, required: true },
+      type: { type: String, required: true },
+      url: { type: String, required: true },
+    }],
+    default: [],
+  },
   project: { type: String, required: true, trim: true, maxlength: 80 },
   assignee: { type: String, required: true, trim: true, maxlength: 80 },
   dueDate: { type: Date, required: true },

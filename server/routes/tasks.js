@@ -11,12 +11,27 @@ const router = Router();
 router.use(requireAuth);
 const maxAttachmentSize = 5 * 1024 * 1024;
 const allowedImageTypes = new Set(["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"]);
+const allowedDocumentTypes = new Set([
+  "application/pdf",
+  "text/plain",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+]);
 const attachmentUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: maxAttachmentSize, files: 5, fields: 0, parts: 5 },
   fileFilter(req, file, callback) {
     if (!allowedImageTypes.has(file.mimetype)) {
       return callback(new ApiError(400, "INVALID_FILE_TYPE", "Attachments must be JPEG, PNG, WebP, GIF, or AVIF images."));
+    }
+    return callback(null, true);
+  },
+});
+const documentUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: maxAttachmentSize, files: 5, fields: 0, parts: 5 },
+  fileFilter(req, file, callback) {
+    if (!allowedDocumentTypes.has(file.mimetype)) {
+      return callback(new ApiError(400, "INVALID_FILE_TYPE", "Documents must be PDF, DOCX, or TXT files."));
     }
     return callback(null, true);
   },
@@ -30,6 +45,21 @@ function parseAttachments(req, res, next) {
         tooLarge ? 413 : 400,
         tooLarge ? "FILE_TOO_LARGE" : "INVALID_UPLOAD",
         tooLarge ? "Each image must be 5 MB or smaller." : "The attachment upload is invalid.",
+      ));
+    }
+    if (error) return next(error);
+    return next();
+  });
+}
+
+function parseDocuments(req, res, next) {
+  documentUpload.array("documents", 5)(req, res, (error) => {
+    if (error instanceof multer.MulterError) {
+      const tooLarge = error.code === "LIMIT_FILE_SIZE";
+      return next(new ApiError(
+        tooLarge ? 413 : 400,
+        tooLarge ? "FILE_TOO_LARGE" : "INVALID_UPLOAD",
+        tooLarge ? "Each document must be 5 MB or smaller." : "The document upload is invalid.",
       ));
     }
     if (error) return next(error);
@@ -57,6 +87,35 @@ function uploadToCloudinary(file) {
         return reject(new ApiError(502, "CLOUDINARY_UPLOAD_FAILED", "Cloudinary did not return a secure image URL."));
       }
       return resolve(result.secure_url);
+    });
+    stream.end(file.buffer);
+  });
+}
+
+function uploadDocumentToCloudinary(file) {
+  return new Promise((resolve, reject) => {
+    const stream = cloudinary.uploader.upload_stream({
+      resource_type: "raw",
+      folder: "pulseworks/task-documents",
+      secure: true,
+      use_filename: true,
+      unique_filename: true,
+    }, (error, result) => {
+      if (error) return reject(new ApiError(502, "CLOUDINARY_UPLOAD_FAILED", "A document could not be uploaded."));
+      let url;
+      try {
+        url = new URL(result?.secure_url);
+      } catch {
+        return reject(new ApiError(502, "CLOUDINARY_UPLOAD_FAILED", "Cloudinary did not return a secure document URL."));
+      }
+      if (url.protocol !== "https:" || url.hostname !== "res.cloudinary.com" || !url.pathname.includes("/raw/upload/")) {
+        return reject(new ApiError(502, "CLOUDINARY_UPLOAD_FAILED", "Cloudinary did not return a secure document URL."));
+      }
+      return resolve({
+        name: file.originalname.replace(/[\\/]/g, "_").slice(0, 120),
+        type: file.mimetype,
+        url: result.secure_url,
+      });
     });
     stream.end(file.buffer);
   });
@@ -97,6 +156,27 @@ router.post("/attachments", parseAttachments, async (req, res) => {
 
   const urls = await Promise.all(req.files.map(uploadToCloudinary));
   res.status(201).json({ data: urls });
+});
+
+router.post("/documents", parseDocuments, async (req, res) => {
+  if (!req.files?.length) {
+    throw new ApiError(400, "MISSING_DOCUMENTS", "Select at least one document to upload.");
+  }
+
+  const { CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET } = process.env;
+  if (!CLOUDINARY_CLOUD_NAME || !CLOUDINARY_API_KEY || !CLOUDINARY_API_SECRET) {
+    throw new ApiError(503, "UPLOAD_NOT_CONFIGURED", "Document uploads are not configured.");
+  }
+
+  cloudinary.config({
+    cloud_name: CLOUDINARY_CLOUD_NAME,
+    api_key: CLOUDINARY_API_KEY,
+    api_secret: CLOUDINARY_API_SECRET,
+    secure: true,
+  });
+
+  const documents = await Promise.all(req.files.map(uploadDocumentToCloudinary));
+  res.status(201).json({ data: documents });
 });
 
 router.param("id", (req, res, next, id) => {

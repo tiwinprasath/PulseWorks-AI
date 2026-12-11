@@ -1,10 +1,15 @@
 import { useState } from "react";
 import { z } from "zod";
-import { CalendarDays, Paperclip, Sparkles, X } from "lucide-react";
+import { CalendarDays, FileText, Paperclip, Sparkles, X } from "lucide-react";
 
 const maxAttachmentSize = 5 * 1024 * 1024;
 const maxAttachments = 5;
 const allowedAttachmentTypes = new Set(["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"]);
+const allowedDocumentTypes = new Set([
+  "application/pdf",
+  "text/plain",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+]);
 const apiUrl = import.meta.env.VITE_API_URL ?? "";
 const taskSchema = z.object({
   title: z.string().trim().min(3, "Add at least 3 characters to the title.").max(80, "Keep the title under 80 characters."),
@@ -34,7 +39,9 @@ export default function TaskForm({ onClose, onCreate }) {
   const [errors, setErrors] = useState({});
   const [submitError, setSubmitError] = useState("");
   const [attachments, setAttachments] = useState([]);
+  const [documents, setDocuments] = useState([]);
   const [attachmentError, setAttachmentError] = useState("");
+  const [documentError, setDocumentError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSummarizing, setIsSummarizing] = useState(false);
   const [summaryError, setSummaryError] = useState("");
@@ -90,6 +97,28 @@ export default function TaskForm({ onClose, onCreate }) {
     event.target.value = "";
   };
 
+  const updateDocuments = (event) => {
+    const files = Array.from(event.target.files ?? []);
+    setDocumentError("");
+    if (files.some((file) => !allowedDocumentTypes.has(file.type))) {
+      setDocumentError("Choose PDF, DOCX, or TXT documents.");
+      event.target.value = "";
+      return;
+    }
+    if (files.some((file) => file.size > maxAttachmentSize)) {
+      setDocumentError("Each document must be 5 MB or smaller.");
+      event.target.value = "";
+      return;
+    }
+    if (files.length + documents.length > maxAttachments) {
+      setDocumentError(`You can attach up to ${maxAttachments} documents.`);
+      event.target.value = "";
+      return;
+    }
+    setDocuments((current) => [...current, ...files]);
+    event.target.value = "";
+  };
+
   const handleSubmit = async (event) => {
     event.preventDefault();
     if (isSubmitting || isSummarizing) return;
@@ -105,9 +134,10 @@ export default function TaskForm({ onClose, onCreate }) {
 
     try {
       setIsSubmitting(true);
-      await onCreate({ ...result.data, attachmentFiles: attachments });
+      await onCreate({ ...result.data, attachmentFiles: attachments, documentFiles: documents });
       setForm(initialForm);
       setAttachments([]);
+      setDocuments([]);
       setErrors({});
       onClose();
     } catch (error) {
@@ -194,6 +224,23 @@ export default function TaskForm({ onClose, onCreate }) {
               </small>
             )}
             {attachmentError && <small className="field-error" role="alert">{attachmentError}</small>}
+          </label>
+          <label className="form-field">
+            <span>Documents <em>PDF, DOCX, or TXT; up to 5 files, 5 MB each</em></span>
+            <input
+              type="file"
+              accept=".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
+              multiple
+              onChange={updateDocuments}
+              disabled={isSubmitting || isSummarizing || documents.length >= maxAttachments}
+              aria-invalid={Boolean(documentError)}
+            />
+            {documents.length > 0 && (
+              <small className="attachment-file-list">
+                <FileText size={12} /> {documents.map((file) => file.name).join(", ")}
+              </small>
+            )}
+            {documentError && <small className="field-error" role="alert">{documentError}</small>}
           </label>
           {submitError && <p className="submit-error" role="alert">{submitError}</p>}
           <div className="form-actions">
